@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Standoff 3D Arena</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: rgba(245, 158, 11, 0.35);
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #090d16;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 13, 22, 0.96);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 14px 20px;
+      text-align: center;
+      z-index: 9999;
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+    .hidden {
+      display: none !important;
+    }
+    button {
+      position: relative;
+      z-index: 10000;
+      pointer-events: auto;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+    }
+    .sub {
+      max-width: 540px;
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.35;
+    }
+    .tip {
+      font-size: 12px;
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 8px;
+      padding: 5px 10px;
+    }
+    .wep-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .wep-btn {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1.5px solid #475569;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .wep-btn.active {
+      border-color: #f59e0b;
+      color: #fbbf24;
+      background: #292214;
+    }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 4px;
+    }
+    .start-btn {
+      background: #f59e0b;
+      color: #090d16;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 32px;
+      font-size: 16px;
+      font-weight: 900;
+    }
+    .sec-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 11px;
+      padding: 11px 18px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    #crosshair {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 24px;
+      height: 24px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 20;
+      display: none;
+    }
+    #crosshair::before, #crosshair::after {
+      content: "";
+      position: absolute;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 0 4px #000;
+    }
+    #crosshair::before { left: 11px; top: 0; width: 2px; height: 24px; }
+    #crosshair::after { top: 11px; left: 0; width: 24px; height: 2px; }
+    #crosshair.hit::before, #crosshair.hit::after { background: #ef4444; }
+
+    #hud {
+      position: fixed;
+      top: 8px;
+      left: 12px;
+      right: 12px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 40;
+      pointer-events: none;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    #pauseBtn {
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid #64748b;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    #controls {
+      position: fixed;
+      inset: 0;
+      display: none;
+      pointer-events: none;
+      z-index: 30;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #stickBox {
+      position: absolute;
+      left: 18px;
+      bottom: 14px;
+      width: 118px;
+      height: 118px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      pointer-events: auto;
+      touch-action: none;
+    }
+    #stickDot {
+      position: absolute;
+      left: 36px;
+      top: 36px;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: rgba(245, 158, 11, 0.85);
+      border: 2px solid #fde68a;
+    }
+    #padRight {
+      position: absolute;
+      right: 18px;
+      bottom: 14px;
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .col-btns { display: flex; flex-direction: column; gap: 8px; }
+    .mini-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #64748b;
+      border-radius: 10px;
+      padding: 9px 13px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    #fireBtn {
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      background: #dc2626;
+      border: 2.5px solid #fecaca;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 900;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="hud">
+    <div class="pill" id="hudLeft">Волна: 1 | Фраги: 0</div>
+    <div class="pill" id="hudRight">HP: 100 | AKR: 30/30</div>
+    <button id="pauseBtn" type="button">ПАУЗА</button>
+  </div>
+
+  <div id="crosshair"></div>
+
+  <div id="controls">
+    <div id="stickBox"><div id="stickDot"></div></div>
+    <div id="padRight">
+      <div class="col-btns">
+        <button class="mini-btn" id="wepSwitchBtn" type="button">ОРУЖИЕ</button>
+        <button class="mini-btn" id="reloadBtn" type="button">РЕЛОАД</button>
+      </div>
+      <button id="fireBtn" type="button">ОГОНЬ</button>
+    </div>
+  </div>
+
+  <div id="menuScreen" class="overlay">
+    <h1>STANDOFF 3D ARENA</h1>
+    <div class="tip">Поверни телефон горизонтально и включи автоповорот экрана</div>
+    <p class="sub">Левый стик — движение, свайп справа — обзор, «ОГОНЬ» — стрельба. Красные — враги, синие блоки — стены и укрытия, зелёные/жёлтые — аптечки и патроны.</p>
+    <div class="wep-row" id="weaponPicker">
+      <button class="wep-btn active" type="button" data-weapon="akr">AKR</button>
+      <button class="wep-btn" type="button" data-weapon="mp7">MP7</button>
+      <button class="wep-btn" type="button" data-weapon="awm">AWM</button>
+    </div>
+    <p class="sub">Рекорд фрагов: <strong id="bestKillsLabel">0</strong></p>
+    <div class="btn-row">
+      <button id="playStartBtn" class="start-btn" type="button">ИГРАТЬ</button>
+      <button id="fullscreenBtn" class="sec-btn" type="button">ПОЛНЫЙ ЭКРАН</button>
+    </div>
+  </div>
+
+  <div id="pauseScreen" class="overlay hidden">
+    <h1>ПАУЗА</h1>
+    <div class="btn-row">
+      <button id="resumeGameBtn" class="start-btn" type="button">ПРОДОЛЖИТЬ</button>
+      <button id="exitMenuBtn" class="sec-btn" type="button">В МЕНЮ</button>
+    </div>
+  </div>
+
+  <div id="overScreen" class="overlay hidden">
+    <h1>ТЫ ПАЛ В БОЮ</h1>
+    <p class="sub" id="overText">Волна: 1 | Фраги: 0</p>
+    <div class="btn-row">
+      <button id="retryGameBtn" class="start-btn" type="button">ЗАНОВО</button>
+      <button id="overMenuBtn" class="sec-btn" type="button">В МЕНЮ</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const WEAPON_DATA = {
+        akr: { name: 'AKR', mag: 30, delay: 0.14, dmg: 26, spread: 0.025, reload: 1.1, color: '#fbbf24' },
+        mp7: { name: 'MP7', mag: 36, delay: 0.085, dmg: 17, spread: 0.05,  reload: 0.9, color: '#38bdf8' },
+        awm: { name: 'AWM', mag: 5,  delay: 0.65, dmg: 95, spread: 0.004, reload: 1.4, color: '#c084fc' }
+      };
+      const WEAPON_KEYS = ['akr', 'mp7', 'awm'];
+
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const menuScreen = document.getElementById('menuScreen');
+      const pauseScreen = document.getElementById('pauseScreen');
+      const overScreen = document.getElementById('overScreen');
+      const hud = document.getElementById('hud');
+      const crosshair = document.getElementById('crosshair');
+      const controls = document.getElementById('controls');
+      const bestKillsLabel = document.getElementById('bestKillsLabel');
+
+      let width = 0;
+      let height = 0;
+      function resizeCanvas() {
+        width = canvas.width = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 360);
+        height = canvas.height = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 640);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      let bestKills = 0;
+      try { bestKills = Number(localStorage.getItem('s3d_kills_best') || 0) || 0; } catch (_) {}
+      bestKillsLabel.textContent = String(bestKills);
+
+      let state = 'menu';
+      let selectedWeapon = 'akr';
+      let wave = 1;
+      let kills = 0;
+      let hp = 100;
+      const maxHp = 100;
+
+      const ARENA_SIZE = 20;
+      let px = 0;
+      let pz = 11;
+      let yaw = 0;
+      let fireCd = 0;
+      let reloadCd = 0;
+      let kickAnim = 0;
+      let muzzleFlash = 0;
+      let firing = false;
+      let ammo = { akr: 30, mp7: 36, awm: 5 };
+
+      const walls = [
+        { x: -3.5, z: -2.0, w: 3.2, d: 2.0, h: 2.6, color: '#2b3a55' },
+        { x: 0.3,  z: -2.0, w: 3.2, d: 2.0, h: 2.6, color: '#2b3a55' },
+        { x: -10,  z: -8,   w: 4.0, d: 2.4, h: 3.0, color: '#23314d' },
+        { x: 6,    z: -8,   w: 4.0, d: 2.4, h: 3.0, color: '#23314d' },
+        { x: -10,  z: 5,    w: 3.6, d: 2.2, h: 2.5, color: '#23314d' },
+        { x: 6.4,  z: 5,    w: 3.6, d: 2.2, h: 2.5, color: '#23314d' }
+      ];
+
+      let bots = [];
+      let pickups = [];
+      let tracers = [];
+
+      function updateHud() {
+        document.getElementById('hudLeft').textContent = `Волна: ${wave} | Фраги: ${kills} | Врагов: ${bots.length}`;
+        const w = WEAPON_DATA[selectedWeapon];
+        const aText = reloadCd > 0 ? 'РЕЛОАД...' : `${ammo[selectedWeapon]}/${w.mag}`;
+        document.getElementById('hudRight').textContent = `HP: ${Math.max(0, Math.ceil(hp))} | ${w.name}: ${aText}`;
+      }
+
+      function setWeapon(wKey) {
+        if (!WEAPON_DATA[wKey]) return;
+        selectedWeapon = wKey;
+        reloadCd = 0;
+        document.querySelectorAll('#weaponPicker .wep-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-weapon') === wKey);
+        });
+        updateHud();
+      }
+
+      function cycleWeapon() {
+        const idx = WEAPON_KEYS.indexOf(selectedWeapon);
+        setWeapon(WEAPON_KEYS[(idx + 1) % WEAPON_KEYS.length]);
+      }
+
+      function triggerReload() {
+        if (reloadCd > 0) return;
+        const w = WEAPON_DATA[selectedWeapon];
+        if (ammo[selectedWeapon] < w.mag) reloadCd = w.reload;
+      }
+
+      function spawnPickups() {
+        pickups = [
+          { x: -12, z: 0, kind: 'med', active: true },
+          { x: 12,  z: 0, kind: 'ammo', active: true },
+          { x: 0,   z: -11, kind: 'med', active: true },
+          { x: 0,   z: 11, kind: 'ammo', active: true }
+        ];
+      }
+
+      function spawnBots(w) {
+        const count = Math.min(7, 2 + w);
+        bots = [];
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2;
+          bots.push({
+            x: Math.cos(ang) * 13,
+            z: Math.sin(ang) * 13,
+            hp: 50 + w * 15,
+            maxHp: 50 + w * 15,
+            speed: 2.2 + Math.min(2.0, w * 0.22),
+            cd: 0.9 + i * 0.3,
+            hitFlash: 0
+          });
+        }
+      }
+
+      function startMatch() {
+        wave = 1;
+        kills = 0;
+        hp = maxHp;
+        px = 0;
+        pz = 11;
+        yaw = 0;
+        fireCd = 0;
+        reloadCd = 0;
+        kickAnim = 0;
+        muzzleFlash = 0;
+        firing = false;
+        ammo = { akr: 30, mp7: 36, awm: 5 };
+        tracers = [];
+        spawnPickups();
+        spawnBots(wave);
+        updateHud();
+
+        state = 'playing';
+        menuScreen.classList.add('hidden');
+        pauseScreen.classList.add('hidden');
+        overScreen.classList.add('hidden');
+        hud.style.display = 'flex';
+        crosshair.style.display = 'block';
+        controls.style.display = 'block';
+      }
+
+      function pauseMatch() {
+        if (state !== 'playing') return;
+        state = 'paused';
+        firing = false;
+        pauseScreen.classList.remove('hidden');
+      }
+
+      function resumeMatch() {
+        if (state !== 'paused') return;
+        state = 'playing';
+        pauseScreen.classList.add('hidden');
+      }
+
+      function openMenu() {
+        state = 'menu';
+        firing = false;
+        hud.style.display = 'none';
+        crosshair.style.display = 'none';
+        controls.style.display = 'none';
+        pauseScreen.classList.add('hidden');
+        overScreen.classList.add('hidden');
+        menuScreen.classList.remove('hidden');
+        bestKillsLabel.textContent = String(bestKills);
+      }
+
+      function endMatch() {
+        state = 'over';
+        firing = false;
+        if (kills > bestKills) {
+          bestKills = kills;
+          try { localStorage.setItem('s3d_kills_best', String(bestKills)); } catch (_) {}
+        }
+        hud.style.display = 'none';
+        crosshair.style.display = 'none';
+        controls.style.display = 'none';
+        document.getElementById('overText').textContent = `Волна: ${wave} | Фраги: ${kills} | Рекорд: ${bestKills}`;
+        overScreen.classList.remove('hidden');
+      }
+
+      async function goFullscreen() {
+        try {
+          if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+            await document.documentElement.requestFullscreen();
+          }
+        } catch (_) {}
+        try {
+          if (screen.orientation && screen.orientation.lock) {
+            await screen.orientation.lock('landscape');
+          }
+        } catch (_) {}
+      }
+
+      document.querySelectorAll('#weaponPicker .wep-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setWeapon(btn.getAttribute('data-weapon')));
+      });
+      document.getElementById('playStartBtn').addEventListener('click', startMatch);
+      document.getElementById('fullscreenBtn').addEventListener('click', goFullscreen);
+      document.getElementById('resumeGameBtn').addEventListener('click', resumeMatch);
+      document.getElementById('exitMenuBtn').addEventListener('click', openMenu);
+      document.getElementById('retryGameBtn').addEventListener('click', startMatch);
+      document.getElementById('overMenuBtn').addEventListener('click', openMenu);
+      document.getElementById('pauseBtn').addEventListener('click', pauseMatch);
+      document.getElementById('wepSwitchBtn').addEventListener('click', cycleWeapon);
+      document.getElementById('reloadBtn').addEventListener('click', triggerReload);
+
+      const fireBtn = document.getElementById('fireBtn');
+      fireBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); firing = true; });
+      fireBtn.addEventListener('touchstart', (e) => { e.stopPropagation(); firing = true; }, { passive: true });
+      window.addEventListener('pointerup', () => { firing = false; });
+      window.addEventListener('pointercancel', () => { firing = false; });
+      window.addEventListener('touchend', () => { firing = false; });
+
+      const stickBox = document.getElementById('stickBox');
+      const stickDot = document.getElementById('stickDot');
+      let stickPid = null;
+      let moveXY = { x: 0, y: 0 };
+
+      function setStick(dx, dy) {
+        const maxR = 36;
+        const d = Math.hypot(dx, dy);
+        const cl = Math.min(maxR, d);
+        const ang = Math.atan2(dy, dx);
+        stickDot.style.transform = `translate(${Math.cos(ang) * cl}px, ${Math.sin(ang) * cl}px)`;
+        moveXY.x = d > 5 ? (Math.cos(ang) * cl) / maxR : 0;
+        moveXY.y = d > 5 ? (Math.sin(ang) * cl) / maxR : 0;
+      }
+
+      stickBox.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        stickPid = e.pointerId;
+        try { stickBox.setPointerCapture(e.pointerId); } catch (_) {}
+        const r = stickBox.getBoundingClientRect();
+        setStick(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+      });
+      stickBox.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== stickPid) return;
+        const r = stickBox.getBoundingClientRect();
+        setStick(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+      });
+      function releaseStick(e) {
+        if (e.pointerId === stickPid) {
+          stickPid = null;
+          setStick(0, 0);
+        }
+      }
+      stickBox.addEventListener('pointerup', releaseStick);
+      stickBox.addEventListener('pointercancel', releaseStick);
+
+      let lookPid = null;
+      let lastX = 0;
+      canvas.addEventListener('pointerdown', (e) => {
+        if (state !== 'playing') return;
+        if (e.clientX > width * 0.28 && lookPid === null) {
+          lookPid = e.pointerId;
+          lastX = e.clientX;
+        }
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (state !== 'playing' || e.pointerId !== lookPid) return;
+        const dx = e.clientX - lastX;
+        lastX = e.clientX;
+        yaw += dx * 0.0065;
+      });
+      function releaseLook(e) {
+        if (e.pointerId === lookPid) lookPid = null;
+      }
+      window.addEventListener('pointerup', releaseLook);
+      window.addEventListener('pointercancel', releaseLook);
+
+      function resolveCircleWalls(pos, r = 0.7) {
+        const lim = ARENA_SIZE - r;
+        pos.x = Math.max(-lim, Math.min(lim, pos.x));
+        pos.z = Math.max(-lim, Math.min(lim, pos.z));
+        for (const w of walls) {
+          const cx = Math.max(w.x, Math.min(pos.x, w.x + w.w));
+          const cz = Math.max(w.z, Math.min(pos.z, w.z + w.d));
+          const dx = pos.x - cx;
+          const dz = pos.z - cz;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < r * r) {
+            const d = Math.sqrt(d2) || 0.001;
+            pos.x += (dx / d) * (r - d);
+            pos.z += (dz / d) * (r - d);
+          }
+        }
+      }
+
+      function segmentHitsWall(x1, z1, x2, z2) {
+        const steps = 18;
+        for (let i = 1; i <= steps; i++) {
+          const t = i / steps;
+          const sx = x1 + (x2 - x1) * t;
+          const sz = z1 + (z2 - z1) * t;
+          for (const w of walls) {
+            if (sx >= w.x && sx <= w.x + w.w && sz >= w.z && sz <= w.z + w.d) {
+              return { hit: true, x: sx, z: sz };
+            }
+          }
+        }
+        return { hit: false, x: x2, z: z2 };
+      }
+
+      function shoot() {
+        const w = WEAPON_DATA[selectedWeapon];
+        if (fireCd > 0 || reloadCd > 0) return;
+        if (ammo[selectedWeapon] <= 0) {
+          reloadCd = w.reload;
+          return;
+        }
+
+        ammo[selectedWeapon]--;
+        fireCd = w.delay;
+        kickAnim = 1;
+        muzzleFlash = 0.06;
+
+        const shotAngle = yaw + (Math.random() - 0.5) * w.spread;
+        const dx = Math.sin(shotAngle);
+        const dz = -Math.cos(shotAngle);
+        const maxRange = 28;
+
+        const wallCheck = segmentHitsWall(px, pz, px + dx * maxRange, pz + dz * maxRange);
+        let endX = wallCheck.x;
+        let endZ = wallCheck.z;
+        const wallDist = Math.hypot(endX - px, endZ - pz);
+
+        let hitBot = null;
+        let bestDist = wallDist;
+
+        for (const b of bots) {
+          const vx = b.x - px;
+          const vz = b.z - pz;
+          const proj = vx * dx + vz * dz;
+          if (proj > 0 && proj < bestDist) {
+            const perp = Math.abs(vx * dz - vz * dx);
+            if (perp < 0.85) {
+              bestDist = proj;
+              hitBot = b;
+          
